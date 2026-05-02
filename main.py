@@ -1,8 +1,16 @@
 import joblib
+import logging
 import uuid
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field, validator
 from typing import Optional, Dict
+
+# ---------------------------------------------------------
+# Logging configuration
+# ---------------------------------------------------------
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
+logger = logging.getLogger("spam-api")
 
 # Load the saved model.
 model = joblib.load("model.joblib")
@@ -53,16 +61,24 @@ app = FastAPI(title="Spam Detection API", version="1.0.0", description="Minimal 
 
 @app.post("/v1/predict", response_model=PredictResponse)
 def predict(req: PredictRequest):
+    request_id = str(uuid.uuid4())
+
+    # Log request received
+    logger.info(f"request_id={request_id} | event=request_received | text_length={len(req.text)}")
+
     # Inference
     try:
         score = model.predict_proba(req.text)
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Model inference failed: {str(e)}")
+        logger.error(f"request_id={request_id} | event=inference_error | error={str(e)}")
+        raise HTTPException(status_code=500, detail="Model inference failed")
 
     # Threshold selection
     threshold = req.options.threshold if req.options and req.options.threshold is not None else DEFAULT_THRESHOLD
+
     label = "spam" if score >= threshold else "ham"
 
-    return PredictResponse(
-        label=label, score=score, threshold_used=threshold, model_version=MODEL_VERSION, request_id=str(uuid.uuid4())
-    )
+    # Log prediction output
+    logger.info(f"request_id={request_id} | event=prediction | label={label} | " f"score={score:.4f} | threshold={threshold}")
+
+    return PredictResponse(label=label, score=score, threshold_used=threshold, model_version=MODEL_VERSION, request_id=request_id)
