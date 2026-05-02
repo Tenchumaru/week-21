@@ -1,0 +1,7 @@
+{
+  "label": "spam",
+  "score": 0.97,
+  "threshold_used": 0.8,
+  "model_version": "spam-bert-1.2.0",
+  "request_id": "..."
+}
