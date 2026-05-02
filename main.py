@@ -2,6 +2,8 @@ import joblib
 import logging
 import uuid
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, validator
 from typing import Optional, Dict
 
@@ -52,6 +54,25 @@ class PredictResponse(BaseModel):
 # ---------------------------------------------------------
 
 app = FastAPI(title="Spam Detection API", version="1.0.0", description="Minimal spam detection inference service")
+
+
+# ---------------------------------------------------------
+# Global error handlers
+# ---------------------------------------------------------
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    request_id = str(uuid.uuid4())
+    logger.error(f"request_id={request_id} | event=validation_error | errors={exc.errors()}")
+    return JSONResponse(status_code=400, content={"error": "Invalid request", "details": exc.errors(), "request_id": request_id})
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    request_id = str(uuid.uuid4())
+    logger.error(f"request_id={request_id} | event=unhandled_exception | error={str(exc)}")
+    return JSONResponse(status_code=500, content={"error": "Internal server error", "request_id": request_id})
 
 
 # ---------------------------------------------------------
